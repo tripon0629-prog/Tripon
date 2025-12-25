@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Booking Confirmed – {{ booking.resort.name }}{% endblock %}
+
+{% block content %}
+
+<style>
+@keyframes scaleIn {
+  from { opacity:0; transform:scale(.92); }
+  to { opacity:1; transform:scale(1); }
+}
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(14px); }
+  to { opacity:1; transform:none; }
+}
+</style>
+
+<section class="min-h-[75vh] flex items-center justify-center
+                bg-gray-50 px-4 py-12">
+
+  <div class="w-full max-w-xl bg-white rounded-2xl border
+              shadow-sm p-6 md:p-8
+              animate-[scaleIn_.45s_ease]">
+
+    <!-- SUCCESS ICON -->
+    <div class="flex justify-center">
+      <div class="w-16 h-16 rounded-full bg-emerald-100
+                  flex items-center justify-center
+                  text-3xl font-bold text-emerald-600">
+        ✓
+      </div>
+    </div>
+
+    <!-- HEADER -->
+    <div class="text-center mt-4">
+      <h1 class="text-2xl font-extrabold text-gray-900">
+        Booking Confirmed
+      </h1>
+
+      <p class="text-sm text-gray-600 mt-1">
+        Your advance payment was successful
+      </p>
+
+      <p class="text-xs text-gray-500 mt-2">
+        Booking ID:
+        <span class="font-semibold">#{{ booking.id }}</span>
+      </p>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="mt-8 space-y-6 text-sm animate-[fadeUp_.6s_ease]">
+
+      <!-- PAYMENT SUMMARY -->
+      <div>
+        <p class="text-xs uppercase tracking-wide text-gray-500 mb-3">
+          Payment Summary
+        </p>
+
+        <div class="space-y-2">
+          <div class="flex justify-between">
+            <span class="text-gray-500">Advance Paid</span>
+            <span class="font-semibold text-emerald-600">
+              ₹{{ booking.advance_paid }}
+            </span>
+          </div>
+
+          <div class="flex justify-between">
+            <span class="text-gray-500">Pay at Resort</span>
+            <span class="font-semibold text-gray-900">
+              ₹{{ booking.pending_amount }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <hr>
+
+      <!-- VISIT DETAILS -->
+      <div>
+        <p class="text-xs uppercase tracking-wide text-gray-500 mb-3">
+          Visit Details
+        </p>
+
+        <div class="space-y-2">
+          <div class="flex justify-between">
+            <span class="text-gray-500">Resort</span>
+            <span class="font-semibold text-right">
+              {{ booking.resort.name }}
+            </span>
+          </div>
+
+          <div class="flex justify-between">
+            <span class="text-gray-500">Visit Date</span>
+            <span class="font-semibold">
+              {{ booking.visiting_date }}
+            </span>
+          </div>
+
+          <div class="flex justify-between">
+            <span class="text-gray-500">Guests</span>
+            <span class="font-semibold">
+              {{ booking.adults }} Adult{{ booking.adults|pluralize }}
+              {% if booking.children %}
+                · {{ booking.children }} Child{{ booking.children|pluralize }}
+              {% endif %}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <hr>
+
+      <!-- NEXT STEPS -->
+      <div class="bg-emerald-50 border border-emerald-200
+                  rounded-xl p-4 text-xs text-emerald-900">
+        <p class="font-semibold mb-2">Next steps</p>
+        <ul class="space-y-1 leading-relaxed">
+          <li>• Your entry QR code has been generated</li>
+          <li>• Show the QR code at the resort entry gate</li>
+          <li>• Pay the remaining amount at the counter</li>
+          <li>• Carry this receipt on your visit day</li>
+        </ul>
+      </div>
+
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="mt-8 flex flex-col gap-3">
+      <a href="{% url 'download_receipt' booking.id %}"
+         class="w-full bg-teal-600 hover:bg-teal-700
+                text-white text-center py-3 rounded-xl
+                font-semibold transition">
+        Download Receipt
+      </a>
+
+      <a href="/booking-history/"
+         class="text-center text-sm text-gray-500 hover:underline">
+        View My Bookings
+      </a>
+    </div>
+
+    <!-- FOOTER NOTE -->
+    <p class="text-center text-xs text-gray-400 mt-6">
+      A confirmation email has been sent to your registered email address
+    </p>
+
+  </div>
+</section>
+
+<script>
+setTimeout(() => {
+  window.location.href = "/booking-history/";
+}, 10000);
+</script>
+
+{% endblock %}

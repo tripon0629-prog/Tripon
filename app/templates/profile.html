@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}My Profile – The Arabian{% endblock %}
+
+{% block content %}
+
+<div class="max-w-3xl mx-auto">
+
+  <!-- Profile Header Card -->
+  <div class="glass rounded-2xl p-8 shadow-xl border border-white border-opacity-10 mb-8">
+    
+    <div class="flex flex-col md:flex-row items-center gap-6">
+
+      <!-- Avatar -->
+      <div class="w-24 h-24 rounded-full bg-gradient-to-br from-teal-400 to-blue-500 
+                  flex items-center justify-center text-3xl font-bold text-black shadow-lg">
+        {{ user.name|default:"User"|slice:":1" }}
+      </div>
+
+      <!-- User Info -->
+      <div class="flex-1">
+        <h1 class="text-2xl font-bold">
+          {{ user.name|default:"User" }}
+        </h1>
+
+        <p class="text-gray-300">📧 {{ user.email }}</p>
+        <p class="text-gray-300">📞 {{ user.phone }}</p>
+
+        <div class="mt-3 flex gap-3 text-xs text-gray-400">
+          <span class="px-3 py-1 rounded-full bg-white bg-opacity-10 border border-white/10">
+            Member since {{ user.date_joined|date:"Y" }}
+          </span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-10">
+
+    <!-- Booking History -->
+    <a href="{% url 'booking_history' %}" class="btn-primary text-center py-3 rounded-xl shadow-md">
+      🧾 My Booking History
+    </a>
+
+    
+
+    <!-- Edit Profile -->
+    <a href="#" class="btn-ghost text-center py-3 rounded-xl border border-white/10 shadow-md">
+      ⚙️ Edit Profile (Coming Soon)
+    </a>
+
+    <!-- Logout -->
+    <form method="POST" action="{% url 'logout' %}" class="w-full">
+      {% csrf_token %}
+      <button class="btn-primary w-full py-3 rounded-xl shadow-md">
+        🚪 Logout
+      </button>
+    </form>
+
+  </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}TripOn – Trusted Waterparks & Resorts{% endblock %}
+
+{% block content %}
+
+<!-- ================= HERO ================= -->
+<section class="mb-20">
+  <div class="grid md:grid-cols-2 gap-12 items-center">
+
+    <!-- TEXT -->
+    <div>
+      <span class="inline-block mb-3 text-xs font-semibold text-teal-700 bg-teal-100 px-3 py-1 rounded-full">
+        Verified Partner Resorts
+      </span>
+
+      <h1 class="text-3xl md:text-5xl font-extrabold leading-tight text-gray-900">
+        Discover Trusted <br>
+        <span class="text-teal-600">Waterparks & Resorts</span><br>
+        Near You
+      </h1>
+
+      <p class="mt-4 text-gray-600 max-w-xl text-base md:text-lg">
+        Hand-picked resorts, transparent pricing, instant confirmation
+        and reliable customer support.
+      </p>
+
+      <div class="mt-6 flex flex-wrap gap-4">
+
+  <!-- Explore Resorts -->
+  <a href="#resorts"
+     class="btn-primary flex items-center justify-center gap-2">
+    Explore Resorts
+  </a>
+
+  <!-- Group Booking (WhatsApp) -->
+  <a href="https://wa.me/918788062087text=Hello%20TripOn%20Team,%20I%20want%20to%20enquire%20about%20Group%20Booking."
+     target="_blank"
+     class="flex items-center justify-center gap-2
+            border-2 border-green-600 text-green-700
+            px-6 py-3 rounded-xl font-semibold
+            hover:bg-green-600 hover:text-white
+            transition">
+
+    <!-- WhatsApp Icon -->
+    <svg class="w-5 h-5" viewBox="0 0 32 32" fill="currentColor">
+      <path d="M16 2C8.3 2 2 8.1 2 15.7c0 2.8.8 5.5 2.4 7.8L2 30l6.7-2.3c2.2 1.2 4.7 1.9 7.3 1.9 7.7 0 14-6.1 14-13.7C30 8.1 23.7 2 16 2z"/>
+    </svg>
+
+    Group Booking
+  </a>
+
+</div>
+
+
+      <div class="mt-6 flex flex-wrap gap-6 text-sm text-gray-600">
+        <div>✔ Verified Resorts</div>
+        <div>✔ Secure Payments</div>
+        <div>✔ Instant Confirmation</div>
+      </div>
+    </div>
+
+    <!-- IMAGE -->
+    <div class="relative overflow-hidden rounded-2xl shadow-md">
+      <img src="{% static 'images/hero-waterpark.jpg' %}"
+           class="w-full h-[260px] md:h-[360px] object-cover">
+    </div>
+
+  </div>
+</section>
+
+<!-- ================= PREMIUM AMENITIES ================= -->
+<!-- ================= PREMIUM AMENITIES ================= -->
+<section class="mb-20">
+  <h2 class="text-xl md:text-2xl font-extrabold text-gray-900 mb-10">
+    Premium Amenities Included
+  </h2>
+
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3
+              gap-x-10 gap-y-14
+              text-center text-sm text-gray-700">
+
+    <!-- Amenity Item -->
+    <div class="group flex flex-col items-center gap-3
+                transition-transform duration-300
+                hover:scale-110">
+      <svg class="w-7 h-7 text-teal-600 transition-all duration-300
+                  group-hover:text-teal-500 group-hover:drop-shadow-md"
+           fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>
+      </svg>
+      <span class="transition-colors duration-300 group-hover:text-teal-600">
+        Swimming Pool
+      </span>
+    </div>
+
+    <div class="group flex flex-col items-center gap-3 hover:scale-110 transition duration-300">
+      <svg class="w-7 h-7 text-teal-600 group-hover:text-teal-500 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+      </svg>
+      <span class="group-hover:text-teal-600 transition">DJ Music</span>
+    </div>
+
+    <div class="group flex flex-col items-center gap-3 hover:scale-110 transition duration-300">
+      <svg class="w-7 h-7 text-teal-600 group-hover:text-teal-500 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M4 3h16v4H4zM6 7v14M18 7v14"/>
+      </svg>
+      <span class="group-hover:text-teal-600 transition">Unlimited Food</span>
+    </div>
+
+    <div class="group flex flex-col items-center gap-3 hover:scale-110 transition duration-300">
+      <svg class="w-7 h-7 text-teal-600 group-hover:text-teal-500 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M12 2v6M7 8h10M5 12h14M3 16h18"/>
+      </svg>
+      <span class="group-hover:text-teal-600 transition">Rain Dance</span>
+    </div>
+
+    <div class="group flex flex-col items-center gap-3 hover:scale-110 transition duration-300">
+      <svg class="w-7 h-7 text-teal-600 group-hover:text-teal-500 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="6" rx="2"/>
+        <path d="M7 11V7h10v4"/>
+      </svg>
+      <span class="group-hover:text-teal-600 transition">Pickup & Drop</span>
+    </div>
+
+    
+
+    <div class="group flex flex-col items-center gap-3 hover:scale-110 transition duration-300">
+      <svg class="w-7 h-7 text-teal-600 group-hover:text-teal-500 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M3 17c3-3 6-3 9 0s6 3 9 0"/>
+        <path d="M12 2v6"/>
+        <path d="M9 8h6"/>
+      </svg>
+      <span class="group-hover:text-teal-600 transition">Beach Nearby</span>
+    </div>
+
+    
+
+    
+  </div>
+</section>
+
+
+<!-- ================= RESORT GRID ================= -->
+<section id="resorts" class="mb-20">
+
+  <div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl md:text-3xl font-extrabold text-gray-900">
+      Available Resorts
+    </h2>
+    <p class="text-sm text-gray-500">
+      {{ resorts|length }} result{% if resorts|length != 1 %}s{% endif %}
+    </p>
+  </div>
+
+  {% if resorts %}
+  <div class="grid gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+
+    {% for resort in resorts %}
+    <article class="bg-white rounded-2xl border shadow-sm hover:shadow-lg transition">
+
+      {% if resort.image %}
+      <img src="{{ resort.image.url }}"
+           class="w-full h-56 object-cover rounded-t-2xl">
+      {% endif %}
+
+      <div class="p-5">
+        <h3 class="font-bold text-lg text-gray-900">
+          {{ resort.name }}
+        </h3>
+
+        <p class="text-sm text-gray-500 mt-1">
+          📍 {{ resort.location }}
+        </p>
+
+        <p class="text-gray-600 text-sm mt-3">
+          {{ resort.description|truncatewords:18 }}
+        </p>
+
+        <div class="mt-5 flex justify-between items-center">
+          <div>
+            <p class="font-bold text-teal-600 text-lg">
+              ₹{{ resort.price_per_guest }}
+            </p>
+            <p class="text-xs text-gray-500">per guest</p>
+          </div>
+
+          <a href="{% url 'resort_detail' resort.id %}"
+             class="btn-primary px-5 py-2 text-sm">
+            View & Book
+          </a>
+        </div>
+      </div>
+
+    </article>
+    {% endfor %}
+
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl p-8 text-center text-gray-600 border">
+    No resorts available at the moment.
+  </div>
+  {% endif %}
+</section>
+
+{% endblock %}

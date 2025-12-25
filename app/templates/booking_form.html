@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+
+<style>
+/* ---------- Animations ---------- */
+[data-reveal]{
+  opacity:0;
+  transform:translateY(20px);
+  transition:all .8s ease;
+}
+.reveal-visible{
+  opacity:1;
+  transform:none;
+}
+
+/* Toast */
+.toast{
+  animation:slideUp .4s ease;
+}
+@keyframes slideUp{
+  from{transform:translateY(20px);opacity:0}
+  to{transform:none;opacity:1}
+}
+</style>
+
+<section class="max-w-6xl mx-auto py-12 px-4 lg:px-8">
+
+  <!-- HEADER -->
+  <div class="text-center mb-12" data-reveal>
+    <h2 class="text-3xl md:text-4xl font-extrabold text-gray-900">
+      Book Your Visit to {{ resort.name }}
+    </h2>
+    <p class="mt-2 text-gray-600">
+      ₹50 advance per person · Balance payable at waterpark
+    </p>
+  </div>
+
+  <div class="grid lg:grid-cols-2 gap-12">
+
+    <!-- LEFT INFO -->
+    <div class="space-y-6" data-reveal>
+
+      {% if resort.image %}
+      <img src="{{ resort.image.url }}"
+           class="w-full h-64 object-cover rounded-3xl shadow-lg">
+      {% endif %}
+
+      <!-- WHAT YOU GET -->
+      <div class="bg-white border rounded-2xl p-6">
+        <h3 class="font-bold text-lg mb-4">✅ What You Get</h3>
+        <ul class="text-sm space-y-2 text-gray-700">
+          <li>✔ Breakfast</li>
+          <li>✔ Morning Tea</li>
+          <li>✔ Lunch (Veg / Non-Veg / Sweet Dish)</li>
+          <li>✔ Evening Tea</li>
+          <li>✔ Full-day Waterpark Access</li>
+          <li>✔ Swimming Pool & Water Rides</li>
+          <li>✔ DJ & Rain Dance</li>
+          <li>✔ Parking Facility</li>
+        </ul>
+      </div>
+
+      <!-- WARNING -->
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-sm">
+        <p class="font-semibold text-amber-900 mb-2">⚠ Important</p>
+        <ul class="space-y-1 text-amber-900">
+          <li>• Advance payment is non-refundable</li>
+          <li>• Outside food is not allowed</li>
+          <li>• Proper swimwear is mandatory</li>
+        </ul>
+      </div>
+
+      <!-- EXTRA PACKAGES -->
+      <div class="bg-blue-50 border border-blue-200 rounded-2xl p-5 text-sm">
+        <p class="font-semibold text-blue-900 mb-1">
+          📦 Other Packages
+        </p>
+        <p class="text-blue-900">
+          For custom packages, rooms, night stay or group offers,  
+          please contact the resort directly.
+        </p>
+        <p class="mt-2 font-bold text-blue-900">
+          📞 Contact: {{ resort.contact_number|default:"Please ask at resort" }}
+        </p>
+      </div>
+
+    </div>
+
+    <!-- FORM -->
+    <form id="bookingForm"
+          class="bg-white p-6 md:p-8 rounded-3xl shadow-xl space-y-6 border"
+          data-reveal>
+
+      {% csrf_token %}
+
+      <!-- DETAILS -->
+      <!-- DETAILS -->
+<div class="grid sm:grid-cols-2 gap-4">
+
+  <div>
+    <label class="block text-sm font-semibold text-gray-700 mb-1">
+      Full Name
+    </label>
+    <input name="guest_name" required
+           class="w-full border rounded-xl p-3 focus:ring-2 focus:ring-teal-500"
+           placeholder="Enter your full name">
+  </div>
+
+  <div>
+    <label class="block text-sm font-semibold text-gray-700 mb-1">
+      Phone Number
+    </label>
+    <input name="guest_phone" maxlength="10" required
+           class="w-full border rounded-xl p-3 focus:ring-2 focus:ring-teal-500"
+           placeholder="10-digit mobile number">
+  </div>
+
+  <div class="sm:col-span-2">
+    <label class="block text-sm font-semibold text-gray-700 mb-1">
+      Email Address
+    </label>
+    <input name="guest_email" type="email" required
+           class="w-full border rounded-xl p-3 focus:ring-2 focus:ring-teal-500"
+           placeholder="example@email.com">
+  </div>
+
+  <div class="sm:col-span-2">
+    <label class="block text-sm font-semibold text-gray-700 mb-1">
+      Visiting Date
+    </label>
+    <input name="visiting_date" type="date" required
+           class="w-full border rounded-xl p-3 focus:ring-2 focus:ring-teal-500">
+  </div>
+
+</div>
+
+
+      <!-- GUESTS -->
+      <div class="bg-gray-50 rounded-2xl p-5 space-y-4">
+
+        <div class="flex justify-between items-center">
+          <span class="font-medium">Adults (₹{{ resort.price_per_guest }})</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="chgAdult(-1)" class="w-8 h-8 border rounded-lg">−</button>
+            <span id="adultCount" class="font-bold">1</span>
+            <button type="button" onclick="chgAdult(1)" class="w-8 h-8 border rounded-lg">+</button>
+          </div>
+        </div>
+
+        <div class="flex justify-between items-center">
+          <span class="font-medium">Children (₹{{ resort.child_price }})</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="chgChild(-1)" class="w-8 h-8 border rounded-lg">−</button>
+            <span id="childCount" class="font-bold">0</span>
+            <button type="button" onclick="chgChild(1)" class="w-8 h-8 border rounded-lg">+</button>
+          </div>
+        </div>
+
+        <input type="hidden" name="adults" id="adultsInput" value="1">
+        <input type="hidden" name="children" id="childrenInput" value="0">
+      </div>
+
+      <!-- PRICE -->
+      <div class="bg-teal-50 p-5 rounded-2xl text-sm space-y-2">
+        <div class="flex justify-between">
+          <span>Total Visit Cost</span>
+          <span>₹ <span id="total">0</span></span>
+        </div>
+        <div class="flex justify-between font-bold text-teal-700">
+          <span>Advance Payable Now</span>
+          <span>₹ <span id="advance">0</span></span>
+        </div>
+      </div>
+
+      <button type="submit"
+              class="w-full bg-teal-600 hover:bg-teal-700
+                     text-white py-4 rounded-xl font-extrabold shadow-lg">
+        Book & Pay ₹<span id="payBtn">0</span>
+      </button>
+
+    </form>
+
+  </div>
+</section>
+
+<!-- CONFIRM MODAL -->
+<div id="confirmModal"
+     class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+  <div class="bg-white p-6 rounded-2xl w-full max-w-md">
+    <h3 class="font-bold text-lg mb-3">Confirm Payment</h3>
+    <p class="text-sm mb-4">
+      Advance payable: ₹<span id="mAdvance"></span>
+    </p>
+    <div class="flex gap-3">
+      <button onclick="closeModal()" class="w-1/2 border rounded-xl py-2">
+        Cancel
+      </button>
+      <button onclick="payNow()"
+              class="w-1/2 bg-teal-600 text-white rounded-xl py-2">
+        Pay Now
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"
+     class="fixed bottom-24 left-1/2 -translate-x-1/2
+            bg-black text-white px-5 py-3 rounded-xl
+            hidden z-50 toast"></div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script>
+let adults = 1, children = 0;
+const adultPrice = {{ resort.price_per_guest }};
+const childPrice = {{ resort.child_price }};
+const adv = 50;
+
+function update(){
+  const total = adults*adultPrice + children*childPrice;
+  const advance = (adults+children)*adv;
+  totalSpan.textContent = total;
+  advanceSpan.textContent = advance;
+  payBtn.textContent = advance;
+  mAdvance.textContent = advance;
+  adultsInput.value = adults;
+  childrenInput.value = children;
+}
+
+const totalSpan = total;
+const advanceSpan = advance;
+
+function chgAdult(v){ adults=Math.max(1,adults+v); adultCount.textContent=adults; update(); }
+function chgChild(v){ children=Math.max(0,children+v); childCount.textContent=children; update(); }
+
+update();
+
+bookingForm.onsubmit = e=>{
+  e.preventDefault();
+  confirmModal.classList.remove("hidden");
+  confirmModal.classList.add("flex");
+};
+
+function closeModal(){
+  confirmModal.classList.add("hidden");
+}
+
+function payNow(){
+  closeModal();
+  showToast("Opening secure payment…");
+
+  fetch("", {
+    method:"POST",
+    headers:{ "X-CSRFToken":"{{ csrf_token }}" },
+    body:new FormData(bookingForm)
+  })
+  .then(r=>r.json())
+  .then(d=>{
+    new Razorpay({
+      key:d.razorpay_key,
+      amount:d.amount,
+      order_id:d.order_id,
+      handler:res=>{
+        location.href="/booking/confirmation/"+d.booking_id+"/?payid="+res.razorpay_payment_id;
+      }
+    }).open();
+  });
+}
+
+/* Reveal */
+const io = new IntersectionObserver(e=>{
+  e.forEach(x=>{
+    if(x.isIntersecting){
+      x.target.classList.add("reveal-visible");
+      io.unobserve(x.target);
+    }
+  });
+},{threshold:.15});
+document.querySelectorAll("[data-reveal]").forEach(el=>io.observe(el));
+
+/* Toast */
+function showToast(msg){
+  const t=document.getElementById("toast");
+  t.textContent=msg;
+  t.classList.remove("hidden");
+  setTimeout(()=>t.classList.add("hidden"),2000);
+}
+</script>
+
+{% endblock %}

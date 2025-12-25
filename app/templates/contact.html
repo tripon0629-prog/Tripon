@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Contact Us – TripOn{% endblock %}
+
+{% block content %}
+
+<!-- HERO -->
+<section class="relative h-[360px] flex items-center justify-center bg-cover bg-center"
+         style="background-image:url('{% static 'images/contact-hero.jpg' %}')">
+
+  <div class="absolute inset-0 bg-black/70"></div>
+
+  <div class="relative z-10 text-center px-4 text-white">
+    <h1 class="text-4xl md:text-5xl font-extrabold mb-3">
+      Contact TripOn
+    </h1>
+    <p class="text-lg md:text-xl text-gray-200">
+      We’re here to help you plan your perfect getaway
+    </p>
+  </div>
+</section>
+
+<!-- CONTACT SECTION -->
+<section class="max-w-7xl mx-auto px-4 py-16">
+  <div class="grid md:grid-cols-2 gap-12 items-start">
+
+    <!-- LEFT: CONTACT INFO -->
+    <div class="space-y-8">
+
+      <div>
+        <h2 class="text-3xl font-extrabold text-gray-900 mb-3">
+          Get in Touch
+        </h2>
+        <p class="text-gray-600">
+          Have questions about bookings, payments, or resorts?
+          Our team will get back to you quickly.
+        </p>
+      </div>
+
+      <!-- INFO CARDS -->
+      <div class="space-y-4">
+
+        <div class="flex items-center gap-4 bg-teal-50 p-5 rounded-2xl border">
+          <span class="text-2xl">📞</span>
+          <div>
+            <p class="font-semibold text-gray-900">Call Us</p>
+            <a href="tel:+918788062087" class="text-teal-700 font-bold">
+              +91 87880 62087
+            </a>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 bg-teal-50 p-5 rounded-2xl border">
+          <span class="text-2xl">📧</span>
+          <div>
+            <p class="font-semibold text-gray-900">Email</p>
+            <a href="mailto:bookings@tripon.live" class="text-teal-700 font-bold">
+              bookings@tripon.live
+            </a>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 bg-teal-50 p-5 rounded-2xl border">
+          <span class="text-2xl">🕒</span>
+          <div>
+            <p class="font-semibold text-gray-900">Support Hours</p>
+            <p class="text-gray-700">
+              10:00 AM – 8:00 PM (Mon – Sun)
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT: FORM -->
+    <div class="bg-white p-8 rounded-3xl shadow-xl border">
+
+      <h3 class="text-2xl font-bold text-gray-900 mb-6">
+        Send Us a Message
+      </h3>
+
+      <form method="post" class="space-y-5">
+        {% csrf_token %}
+
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-1">
+            Full Name
+          </label>
+          <input type="text" name="name" required
+                 class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-teal-500"
+                 placeholder="Your full name">
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-1">
+            Email Address
+          </label>
+          <input type="email" name="email" required
+                 class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-teal-500"
+                 placeholder="you@example.com">
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-1">
+            Message
+          </label>
+          <textarea name="message" rows="5" required
+                    class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-teal-500"
+                    placeholder="Tell us how we can help you"></textarea>
+        </div>
+
+        <button type="submit"
+                class="w-full bg-teal-600 hover:bg-teal-700
+                       text-white py-3 rounded-xl
+                       font-extrabold shadow-lg transition">
+          ✉️ Send Message
+        </button>
+      </form>
+
+    </div>
+  </div>
+</section>
+
+<!-- MAP -->
+<section class="max-w-7xl mx-auto px-4 pb-20">
+  <div class="rounded-3xl overflow-hidden shadow-xl border">
+    <iframe
+      class="w-full h-[420px]"
+      src="https://www.google.com/maps?q=Manthan%20Resort&output=embed"
+      loading="lazy"
+      referrerpolicy="no-referrer-when-downgrade">
+    </iframe>
+  </div>
+</section>
+
+{% endblock %}

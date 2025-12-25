@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+
+  <style>
+    body{
+      font-family:"Helvetica", Arial, sans-serif;
+      background:#ffffff;
+      color:#1f2937;
+      font-size:14px;
+      line-height:1.6;
+      padding:24px;
+    }
+
+    /* HEADER */
+    .header{
+      text-align:center;
+      padding-bottom:18px;
+      border-bottom:3px solid #0f766e;
+    }
+    .logo{
+      width:90px;
+      margin-bottom:8px;
+    }
+    .brand{
+      font-size:26px;
+      font-weight:800;
+      color:#0f766e;
+    }
+    .tagline{
+      font-size:13px;
+      color:#6b7280;
+    }
+
+    .booking-id{
+      margin-top:10px;
+      font-size:13px;
+      background:#ecfeff;
+      display:inline-block;
+      padding:6px 14px;
+      border-radius:999px;
+      border:1px solid #67e8f9;
+      color:#065f46;
+      font-weight:600;
+    }
+
+    /* VERIFIED BADGE */
+    .verified{
+      margin-top:12px;
+      display:inline-block;
+      background:#dcfce7;
+      color:#166534;
+      padding:6px 16px;
+      border-radius:999px;
+      font-size:13px;
+      font-weight:700;
+      border:1px solid #86efac;
+    }
+
+    /* SECTION */
+    .section{
+      margin-top:26px;
+    }
+    .section-title{
+      font-size:16px;
+      font-weight:700;
+      color:#0f766e;
+      margin-bottom:10px;
+      border-left:4px solid #0f766e;
+      padding-left:10px;
+    }
+
+    .card{
+      background:#f9fafb;
+      border:1px solid #e5e7eb;
+      border-radius:12px;
+      padding:16px 18px;
+    }
+
+    .row{
+      display:flex;
+      justify-content:space-between;
+      margin-bottom:6px;
+    }
+    .row span{ color:#6b7280; }
+    .row strong{ color:#111827; }
+
+    /* PAYMENT */
+    .payment-highlight{
+      background:linear-gradient(135deg,#0f766e,#14b8a6);
+      color:#ffffff;
+      border-radius:16px;
+      padding:22px;
+      text-align:center;
+      margin:30px 0;
+    }
+    .payment-highlight h2{
+      font-size:30px;
+      margin:0;
+      font-weight:800;
+    }
+    .payment-highlight p{
+      margin-top:6px;
+      font-size:13px;
+      opacity:.95;
+    }
+
+    /* QR */
+    .qr-box{
+      text-align:center;
+      margin:28px 0;
+    }
+    .qr-box img{
+      width:140px;
+      border:6px solid #ecfeff;
+      border-radius:12px;
+    }
+    .qr-box p{
+      font-size:12px;
+      color:#065f46;
+      margin-top:8px;
+      font-weight:600;
+    }
+
+    /* POLICY */
+    ul{ padding-left:18px; }
+    li{ margin-bottom:6px; }
+
+    hr{
+      border:none;
+      border-top:1px dashed #e5e7eb;
+      margin:32px 0;
+    }
+
+    /* SUPPORT */
+    .support{
+      background:#ecfeff;
+      border:1px solid #67e8f9;
+      border-radius:12px;
+      padding:16px;
+      text-align:center;
+      font-size:13px;
+      color:#065f46;
+    }
+
+    /* FOOTER */
+    .footer{
+      text-align:center;
+      font-size:12px;
+      color:#6b7280;
+      margin-top:30px;
+    }
+    .footer strong{ color:#0f766e; }
+  </style>
+</head>
+
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <!-- LOGO -->
+    <img src="{{ logo_url }}" class="logo" alt="TripOn Logo">
+
+    <div class="brand">TripOn</div>
+    <div class="tagline">Verified Resort & Waterpark Booking Platform</div>
+
+    <div class="booking-id">Booking ID: #{{ booking.id }}</div>
+
+    <div class="verified">✔ PAYMENT VERIFIED</div>
+  </div>
+
+  <!-- GUEST DETAILS -->
+  <div class="section">
+    <div class="section-title">Guest Details</div>
+    <div class="card">
+      <div class="row"><span>Name</span><strong>{{ booking.guest_name }}</strong></div>
+      <div class="row"><span>Email</span><strong>{{ booking.guest_email }}</strong></div>
+      <div class="row"><span>Phone</span><strong>{{ booking.guest_phone }}</strong></div>
+    </div>
+  </div>
+
+  <!-- RESORT DETAILS -->
+  <div class="section">
+    <div class="section-title">Resort & Visit Details</div>
+    <div class="card">
+      <div class="row"><span>Resort</span><strong>{{ booking.resort.name }}</strong></div>
+      <div class="row"><span>Location</span><strong>{{ booking.resort.location }}</strong></div>
+      <div class="row"><span>Visit Date</span><strong>{{ booking.visiting_date }}</strong></div>
+      <div class="row">
+        <span>Total Guests</span>
+        <strong>{{ booking.adults }} Guest{{ booking.adults|pluralize }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAYMENT SUMMARY -->
+  <div class="section">
+    <div class="section-title">Payment Summary</div>
+    <div class="card">
+      <div class="row"><span>Total Cost</span><strong>₹{{ booking.total_price }}</strong></div>
+      <div class="row"><span>Advance Paid</span><strong>₹{{ booking.advance_paid }}</strong></div>
+      <div class="row"><span>Status</span><strong>{{ booking.payment_status }}</strong></div>
+    </div>
+  </div>
+
+  <!-- PAY AT RESORT -->
+  <div class="payment-highlight">
+    <h2>₹{{ booking.pending_amount }}</h2>
+    <p>Remaining amount payable at the resort counter</p>
+  </div>
+  <!-- PACKAGE INCLUSIONS -->
+<div class="section">
+  <div class="section-title">What You Get in This Package</div>
+  <div class="card">
+    <ul>
+      <li>🍳 Breakfast</li>
+      <li>☕ Morning Tea</li>
+      <li>🍽 Lunch (Veg / Non-Veg / Sweet Dish)</li>
+      <li>☕ Evening Tea</li>
+    </ul>
+  </div>
+</div>
+
+
+  <!-- QR CODE -->
+  <div class="qr-box">
+    <img src="{{ qr_code_url }}" alt="Booking QR Code">
+    <p>Scan this QR code at the resort entry</p>
+  </div>
+
+  <hr>
+
+  <!-- POLICY -->
+  <div class="section">
+    <div class="section-title">Booking & Refund Policy</div>
+    <div class="card">
+      <ul>
+        <li>₹{{ booking.advance_paid }} advance payment is <strong>non-refundable</strong>.</li>
+        <li>Advance confirms and blocks your booking slot.</li>
+        <li>Remaining amount (₹{{ booking.pending_amount }}) must be paid at the resort.</li>
+        <li>Refunds apply only if the resort cancels the booking.</li>
+        <li>No refunds for no-shows or late arrivals.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- SUPPORT -->
+  <div class="support">
+    Need help? Contact <strong>TripOn Support</strong><br>
+    📧 bookings@tripon.live | 📞 +91 87880 62087
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    Thank you for choosing <strong>TripOn</strong><br>
+    We wish you a wonderful experience at
+    <strong>{{ booking.resort.name }}</strong> 🌴<br><br>
+    This is a system-generated receipt and does not require a signature.
+  </div>
+
+</body>
+</html>

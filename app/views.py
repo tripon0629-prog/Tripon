@@ -1,0 +1,1057 @@
+import os
+import json
+import base64
+import logging
+import random
+from io import BytesIO
+from datetime import datetime, date
+
+import qrcode
+import razorpay
+from .utils import (
+    send_customer_booking_email,
+    send_admin_telegram_alert
+)
+
+
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A4
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout, get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.core.mail import send_mail, EmailMessage
+from django.db.models import Sum, Count
+from django.db.models.functions import TruncMonth
+from django.http import JsonResponse, HttpResponse
+from django.shortcuts import render, get_object_or_404, redirect
+from django.template.loader import get_template
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from django.contrib.auth import password_validation
+# OR:
+# from django.contrib.auth.password_validation import validate_password
+
+
+
+# from xhtml2pdf import pisa
+
+from .models import Resort, Booking, Payment, Blog, GalleryImage, Wishlist, PasswordResetOTP, Package
+from .forms import GalleryImageForm
+
+logger = logging.getLogger(__name__)
+User = get_user_model()
+
+# -------------------------------------------------------------------
+#                         HELPERS
+# -------------------------------------------------------------------
+
+
+def get_wishlist_count(request):
+    if request.user.is_authenticated:
+        return Wishlist.objects.filter(user=request.user).count()
+    return 0
+
+
+# -------------------------------------------------------------------
+#                         API VIEWS
+# -------------------------------------------------------------------
+
+
+def resort_list(request):
+    resorts = Resort.objects.all()
+    data = [
+        {
+            "id": r.id,
+            "name": r.name,
+            "location": r.location,
+            "description": r.description,
+            "price_per_guest": float(r.price_per_guest),
+            "image": r.image.url if r.image else None,
+        }
+        for r in resorts
+    ]
+    return JsonResponse(data, safe=False)
+
+
+
+
+
+
+
+
+
+# -------------------------------------------------------------------
+#                         BOOKING FLOW
+# -------------------------------------------------------------------
+
+
+from datetime import datetime, date
+from django.conf import settings
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib.auth.decorators import login_required
+
+@login_required(login_url="/signin/")
+def book_resort(request, resort_id):
+    resort = get_object_or_404(Resort, id=resort_id)
+
+    if request.method == "POST":
+        guest_name = request.POST.get("guest_name", "").strip()
+        guest_phone = request.POST.get("guest_phone", "").strip()
+        visiting_date_str = request.POST.get("visiting_date", "").strip()
+
+        # DATE
+        visiting_date = datetime.strptime(visiting_date_str, "%Y-%m-%d").date()
+        if visiting_date < date.today():
+            return JsonResponse({"error": "Invalid visit date"}, status=400)
+
+        adults = int(request.POST.get("adults", 1))
+        children = int(request.POST.get("children", 0))
+
+        if adults < 1:
+            return JsonResponse({"error": "At least one adult required"}, status=400)
+
+        total_price = (
+            adults * resort.price_per_guest +
+            children * resort.child_price
+        )
+
+        advance = (adults + children) * settings.ADVANCE_PAYMENT_AMOUNT
+        pending = max(total_price - advance, 0)
+
+        booking = Booking.objects.create(
+            user=request.user,
+            resort=resort,
+            guest_name=guest_name,
+            guest_email=request.user.email,
+            guest_phone=guest_phone,
+            visiting_date=visiting_date,
+            adults=adults,
+            children=children,
+            total_price=total_price,
+            advance_paid=advance,
+            pending_amount=pending,
+        )
+
+        client = razorpay.Client(
+            auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET)
+        )
+
+        order = client.order.create({
+            "amount": int(advance * 100),
+            "currency": "INR",
+            "receipt": f"booking_{booking.id}",
+            "payment_capture": 1,
+        })
+
+        booking.razorpay_order_id = order["id"]
+        booking.save()
+
+        return JsonResponse({
+            "booking_id": booking.id,
+            "order_id": order["id"],
+            "amount": int(advance * 100),
+            "razorpay_key": settings.RAZORPAY_KEY_ID,
+        })
+
+    return render(request, "booking_form.html", {"resort": resort})
+
+@login_required(login_url="/signin/")
+def cancel_booking(request, booking_id):
+    booking = get_object_or_404(
+        Booking, id=booking_id, guest_email=request.user.email
+    )
+
+    if booking.booking_status == "Cancelled":
+        messages.warning(request, "This booking is already cancelled.")
+        return redirect("booking_history")
+
+    if booking.payment_status == "Paid":
+        messages.error(
+            request,
+            "Paid bookings cannot be cancelled directly. Please request a refund.",
+        )
+        return redirect("booking_history")
+
+    booking.booking_status = "Cancelled"
+    booking.save()
+
+    messages.success(request, "Booking cancelled successfully.")
+    return redirect("booking_history")
+
+
+def booking_detail(request, booking_id):
+    booking = get_object_or_404(Booking, id=booking_id)
+
+    qr = qrcode.make(f"Booking ID: {booking.id}, Name: {booking.guest_name}")
+    buffer = BytesIO()
+    qr.save(buffer, format="PNG")
+    qr_code = base64.b64encode(buffer.getvalue()).decode()
+
+    context = {
+        "booking": booking,
+        "qr_code": qr_code,
+        "wishlist_count": get_wishlist_count(request),
+    }
+    return render(request, "booking_detail.html", context)
+
+
+@login_required
+def booking_confirmation(request, booking_id):
+    booking = get_object_or_404(Booking, id=booking_id)
+    payment_id = request.GET.get("payid")
+
+    if payment_id and booking.payment_status != "Paid":
+        booking.payment_status = "Paid"
+        booking.booking_status = "Confirmed"
+
+        qr_url = request.build_absolute_uri(f"/verify-checkin/{booking.id}/")
+        qr_img = qrcode.make(qr_url)
+
+        buffer = BytesIO()
+        qr_img.save(buffer, format="PNG")
+
+        booking.qr_code.save(
+            f"qr_{booking.id}.png",
+            ContentFile(buffer.getvalue()),
+            save=False
+        )
+        booking.save()
+
+        Payment.objects.create(
+            booking=booking,
+            payment_id=payment_id,
+            payment_method="Razorpay",
+            amount_paid=booking.advance_paid,
+        )
+
+        send_admin_telegram_alert(booking, payment_id)
+        send_customer_booking_email(booking, payment_id)
+
+    return render(request, "booking_confirmed.html", {"booking": booking})
+
+
+def verify_checkin(request, booking_id):
+    booking = get_object_or_404(Booking, id=booking_id)
+
+    if booking.checkin_verified:
+        status = "Already Checked-In"
+    else:
+        booking.checkin_verified = True
+        booking.save()
+        status = "Check-In Successful"
+
+    return render(
+        request,
+        "verify_checkin.html",
+        {"booking": booking, "status": status, "wishlist_count": get_wishlist_count(request)},
+    )
+
+
+def download_receipt(request, booking_id):
+    booking = get_object_or_404(Booking, id=booking_id)
+
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = f"attachment; filename=TripOn_Receipt_{booking.id}.pdf"
+
+    p = canvas.Canvas(response, pagesize=A4)
+    width, height = A4
+
+    # COLORS
+    teal = "#0f766e"
+    gray = "#6b7280"
+    dark = "#111827"
+
+    y = height - 50
+
+    # ================= LOGO =================
+    logo_path = os.path.join(settings.BASE_DIR, "static", "img", "logo.png")
+    if os.path.exists(logo_path):
+        p.drawImage(logo_path, 40, y - 60, width=90, preserveAspectRatio=True)
+
+    # ================= HEADER =================
+    p.setFont("Helvetica-Bold", 22)
+    p.setFillColor(teal)
+    p.drawString(150, y - 25, "TripOn")
+
+    p.setFont("Helvetica", 11)
+    p.setFillColor(gray)
+    p.drawString(150, y - 45, "Verified Resort & Waterpark Booking Receipt")
+
+    # PAYMENT VERIFIED BADGE
+    p.setFillColorRGB(0.13, 0.75, 0.55)
+    p.roundRect(width - 190, y - 55, 150, 30, 14, fill=1)
+    p.setFillColorRGB(1, 1, 1)
+    p.setFont("Helvetica-Bold", 11)
+    p.drawCentredString(width - 115, y - 45, "✔ PAYMENT VERIFIED")
+
+    y -= 100
+    p.setFillColorRGB(0, 0, 0)
+    p.line(40, y, width - 40, y)
+    y -= 30
+
+    # ================= BOOKING ID =================
+    p.setFont("Helvetica-Bold", 14)
+    p.drawString(40, y, f"Booking ID: #{booking.id}")
+    y -= 25
+
+    # ================= GUEST INFO =================
+    p.setFont("Helvetica-Bold", 13)
+    p.drawString(40, y, "Guest Details")
+    y -= 18
+
+    p.setFont("Helvetica", 11)
+    p.drawString(40, y, f"Name: {booking.guest_name}")
+    y -= 15
+    p.drawString(40, y, f"Email: {booking.guest_email}")
+    y -= 15
+    p.drawString(40, y, f"Phone: {booking.guest_phone}")
+    y -= 25
+
+    # ================= RESORT INFO =================
+    p.setFont("Helvetica-Bold", 13)
+    p.drawString(40, y, "Resort & Visit Details")
+    y -= 18
+
+    p.setFont("Helvetica", 11)
+    p.drawString(40, y, f"Resort: {booking.resort.name}")
+    y -= 15
+    p.drawString(40, y, f"Location: {booking.resort.location}")
+    y -= 15
+    p.drawString(40, y, f"Visit Date: {booking.visiting_date}")
+    y -= 15
+    p.drawString(
+        40, y,
+        f"Guests: {booking.adults} Adult(s), {booking.children} Child(ren)"
+    )
+    y -= 25
+
+    # ================= PAYMENT SUMMARY =================
+    p.setFont("Helvetica-Bold", 13)
+    p.drawString(40, y, "Payment Summary")
+    y -= 18
+
+    p.setFont("Helvetica", 11)
+    p.drawString(40, y, f"Total Cost: ₹{booking.total_price}")
+    y -= 15
+    p.drawString(40, y, f"Advance Paid: ₹{booking.advance_paid}")
+    y -= 15
+    p.drawString(40, y, f"Pending at Resort: ₹{booking.pending_amount}")
+    y -= 30
+    # PACKAGE INCLUSIONS
+    y -= 30
+    p.setFont("Helvetica-Bold", 12)
+    p.setFillColor(dark)
+    p.drawString(40, y, "What You Get in This Package")
+
+    y -= 18
+    p.setFont("Helvetica", 10)
+
+    package_items = [
+        "• Breakfast",
+        "• Morning Tea",
+        "• Lunch (Veg / Non-Veg / Sweet Dish)",
+        "• Evening Tea",
+    ]
+
+    for item in package_items:
+        p.drawString(50, y, item)
+        y -= 14
+
+    # ================= QR CODE =================
+    if booking.qr_code and os.path.exists(booking.qr_code.path):
+        p.setFont("Helvetica-Bold", 12)
+        p.drawString(width - 200, y + 140, "Scan at Resort Entry")
+
+        p.drawImage(
+            booking.qr_code.path,
+            width - 200,
+            y,
+            width=130,
+            height=130,
+        )
+
+    # ================= POLICY =================
+    y -= 20
+    p.setFont("Helvetica-Bold", 12)
+    p.drawString(40, y, "Booking Policy")
+    y -= 15
+
+    p.setFont("Helvetica", 10)
+    policies = [
+        f"• ₹{booking.advance_paid} advance payment is non-refundable",
+        "• Advance confirms your booking slot",
+        f"• Remaining ₹{booking.pending_amount} payable at resort counter",
+        "• No refund for no-shows or late arrivals",
+        "• Date change subject to availability",
+    ]
+    for rule in policies:
+        p.drawString(45, y, rule)
+        y -= 12
+
+    # ================= SUPPORT =================
+    y -= 20
+    p.setFont("Helvetica-Bold", 12)
+    p.drawString(40, y, "Need Help?")
+    y -= 14
+
+    p.setFont("Helvetica", 10)
+    p.drawString(40, y, "📞 Phone: +91 87880 62087")
+    y -= 12
+    p.drawString(40, y, "📧 Email: bookings@tripon.live")
+    y -= 12
+    p.drawString(40, y, "🌐 Website: https://tripon.live")
+
+    # ================= FOOTER =================
+    y -= 25
+    p.setFont("Helvetica-Oblique", 9)
+    p.setFillColor(gray)
+    p.drawCentredString(
+        width / 2,
+        y,
+        "This is a system-generated receipt. Please carry this at the resort."
+    )
+
+    p.showPage()
+    p.save()
+    return response
+
+
+# -------------------------------------------------------------------
+#                         BASIC PAGES
+# -------------------------------------------------------------------
+
+
+def index(request):
+    resorts = Resort.objects.all()
+
+    if request.GET.get("location"):
+        resorts = resorts.filter(location__icontains=request.GET["location"])
+    if request.GET.get("search"):
+        resorts = resorts.filter(name__icontains=request.GET["search"])
+
+    return render(
+        request,
+        "index.html",
+        {
+            "resorts": resorts,
+            "locations": Resort.objects.values_list(
+                "location", flat=True
+            ).distinct(),
+            "wishlist_count": get_wishlist_count(request),
+        },
+    )
+
+
+
+def about_us(request):
+    return render(request, "about_us.html", {"wishlist_count": get_wishlist_count(request)})
+
+
+def events(request):
+    return render(request, "events.html", {"wishlist_count": get_wishlist_count(request)})
+
+
+def testimonials(request):
+    return render(request, "testimonials.html", {"wishlist_count": get_wishlist_count(request)})
+
+
+def faq(request):
+    return render(request, "faq.html", {"wishlist_count": get_wishlist_count(request)})
+
+
+def team(request):
+    return render(request, "team.html", {"wishlist_count": get_wishlist_count(request)})
+
+
+def contact(request):
+    return render(request, "contact.html", {"wishlist_count": get_wishlist_count(request)})
+
+
+# -------------------------------------------------------------------
+#                         BLOG
+# -------------------------------------------------------------------
+
+
+def blog(request):
+    return blog_list(request)
+
+
+def blog_list(request):
+    blogs = Blog.objects.all().order_by("-date_posted")
+    return render(
+        request, "blog.html", {"blogs": blogs, "wishlist_count": get_wishlist_count(request)}
+    )
+
+
+def blog_detail(request, blog_id):
+    blog_obj = get_object_or_404(Blog, id=blog_id)
+    return render(
+        request,
+        "blog_detail.html",
+        {"blog": blog_obj, "wishlist_count": get_wishlist_count(request)},
+    )
+
+@login_required
+def resend_receipt(request, booking_id):
+    booking = get_object_or_404(Booking, id=booking_id)
+
+    # ✅ Get payment linked to this booking
+    payment = Payment.objects.filter(booking=booking).first()
+    if not payment:
+        messages.error(request, "Payment not found for this booking.")
+        return redirect("booking_history")
+
+    # 🔁 Resend confirmation email (NO PDF, only details)
+    send_customer_booking_email(
+        booking=booking,
+        payment_id=payment.payment_id
+    )
+
+    # 📲 Optional: notify admin on Telegram
+    send_admin_telegram_alert(
+        booking=booking,
+        payment_id=payment.payment_id,
+        resend=True
+    )
+
+    messages.success(
+        request,
+        f"Confirmation email resent to {booking.guest_email}"
+    )
+
+    return redirect("booking_history")
+
+# -------------------------------------------------------------------
+#                         GALLERY
+# -------------------------------------------------------------------
+
+
+def gallery_view(request):
+    return gallery(request)
+
+
+def gallery(request):
+    images = GalleryImage.objects.all().order_by("-uploaded_at")
+    return render(
+        request,
+        "gallery.html",
+        {"images": images, "wishlist_count": get_wishlist_count(request)},
+    )
+
+
+def upload_image(request):
+    form = GalleryImageForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        return redirect("gallery")
+    return render(
+        request,
+        "upload_image.html",
+        {"form": form, "wishlist_count": get_wishlist_count(request)},
+    )
+
+
+# -------------------------------------------------------------------
+#                         RECEIPTS & REFUNDS
+# -------------------------------------------------------------------
+
+
+@require_POST
+def refund_payment(request, payment_id):
+    payment = get_object_or_404(Payment, payment_id=payment_id)
+    booking = payment.booking
+    booking.payment_status = "Refunded"
+    booking.save()
+
+    send_mail(
+        "Refund Processed",
+        f"Your refund of ₹{booking.total_price} is processed.",
+        settings.EMAIL_HOST_USER,
+        [booking.guest_email],
+    )
+
+    return redirect("booking_confirmation", booking.id)
+
+
+@login_required(login_url="/signin/")
+def refund_booking(request, booking_id):
+    booking = get_object_or_404(Booking, id=booking_id)
+
+    if booking.guest_email != request.user.email:
+        messages.error(request, "This booking does not belong to your account.")
+        return redirect("booking_history")
+
+    payment = Payment.objects.filter(booking=booking).first()
+
+    if not payment:
+        payment = Payment.objects.create(
+            booking=booking,
+            payment_id=booking.razorpay_order_id or "ADVANCE_ONLY",
+            payment_method="Online / Partial",
+            amount_paid=booking.advance_paid,
+            refunded=False,
+        )
+
+    if payment.refunded:
+        messages.warning(request, "Refund already processed.")
+        return redirect("booking_history")
+
+    payment.refunded = True
+    payment.refund_amount = payment.amount_paid
+    payment.refund_date = timezone.now()
+    payment.save()
+
+    booking.payment_status = "Refunded"
+    booking.booking_status = "Cancelled"
+    booking.save()
+
+    messages.success(
+        request,
+        f"Your refund request has been processed successfully! Refund of ₹{payment.amount_paid} has been issued.",
+    )
+    return redirect("booking_history")
+
+
+
+
+
+# -------------------------------------------------------------------
+#                         PASSWORD RULES
+# -------------------------------------------------------------------
+
+
+def validate_password(password):
+    if len(password) < 8:
+        raise ValidationError("Password must be at least 8 characters.")
+    if not any(c.isupper() for c in password):
+        raise ValidationError("At least one uppercase letter required.")
+    if not any(c.islower() for c in password):
+        raise ValidationError("At least one lowercase letter required.")
+    if not any(c.isdigit() for c in password):
+        raise ValidationError("Password must contain a number.")
+    if not any(c in "@$!%*?&" for c in password):
+        raise ValidationError("Password must contain a special character.")
+
+
+# -------------------------------------------------------------------
+#                         REGISTER
+# -------------------------------------------------------------------
+
+
+User = get_user_model()
+
+def register(request):
+
+    # If logged in → no need to register again
+    if request.user.is_authenticated:
+        return redirect("index")
+
+    if request.method == "POST":
+        uname = request.POST.get("uname", "").strip()
+        uemail = request.POST.get("uemail", "").strip().lower()
+        uphone = request.POST.get("uphone", "").strip()
+        upass = request.POST.get("upass", "")
+        ucpass = request.POST.get("ucpass", "")
+
+        # ---- VALIDATIONS ----
+        if not all([uname, uemail, uphone, upass, ucpass]):
+            messages.error(request, "All fields are required.", extra_tags="register")
+            return redirect("register")
+
+        if upass != ucpass:
+            messages.error(request, "Passwords do not match.", extra_tags="register")
+            return redirect("register")
+
+        if User.objects.filter(email__iexact=uemail).exists():
+            messages.error(request, "Email already exists.", extra_tags="register")
+            return redirect("register")
+
+        if User.objects.filter(phone=uphone).exists():
+            messages.error(request, "Phone number already registered.", extra_tags="register")
+            return redirect("register")
+
+        # Django password validation
+        try:
+            password_validation.validate_password(upass)
+        except Exception as e:
+            messages.error(request, str(e), extra_tags="register")
+            return redirect("register")
+
+        # ---- CREATE USER ----
+        user = User.objects.create_user(
+            email=uemail,
+            phone=uphone,
+            password=upass,
+        )
+        user.name = uname
+        user.save()
+
+        messages.success(request, "Account created successfully! Please login.", extra_tags="register")
+        return redirect("signin")
+
+    # ---- VERY IMPORTANT: return template for GET ----
+    return render(request, "register.html")
+    
+# -------------------------------------------------------------------
+#                         LOGIN (EMAIL ONLY)
+# -------------------------------------------------------------------
+
+
+def signin(request):
+    if request.method == "POST":
+        # Support either name="uemail" or legacy "uname" field in template
+        email = (
+            request.POST.get("uemail")
+            or request.POST.get("uname")
+            or ""
+        ).strip().lower()
+        password = request.POST.get("upass", "")
+
+        if not email or not password:
+            return render(
+                request,
+                "signin.html",
+                {
+                    "errmsg": "Email and password are required.",
+                    "wishlist_count": get_wishlist_count(request),
+                },
+            )
+
+        user = authenticate(request, username=email, password=password)
+
+        if user:
+            login(request, user)
+            return redirect("index")
+
+        return render(
+            request,
+            "signin.html",
+            {
+                "errmsg": "Invalid email or password.",
+                "wishlist_count": get_wishlist_count(request),
+            },
+        )
+
+    return render(
+        request,
+        "signin.html",
+        {"wishlist_count": get_wishlist_count(request)},
+    )
+
+
+def userlogout(request):
+    logout(request)
+    return redirect("index")
+
+
+# -------------------------------------------------------------------
+#                         PASSWORD RESET (EMAIL ONLY)
+# -------------------------------------------------------------------
+
+
+def request_password_reset(request):
+    context = {}
+    if request.method == "POST":
+        email = request.POST.get("identifier", "").strip().lower()
+
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            context["errmsg"] = "No account found with that email."
+            context["wishlist_count"] = get_wishlist_count(request)
+            return render(request, "request_password_reset.html", context)
+
+        code = f"{random.randint(100000, 999999)}"
+        PasswordResetOTP.objects.create(user=user, otp=code)
+
+        send_mail(
+            subject="Your Password Reset OTP - The Arabian",
+            message=f"Your OTP for password reset is: {code}",
+            from_email=settings.EMAIL_HOST_USER,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+
+        request.session["reset_user_id"] = user.id
+        return redirect("verify_reset_otp")
+
+    context["wishlist_count"] = get_wishlist_count(request)
+    return render(request, "request_password_reset.html", context)
+
+
+def verify_reset_otp(request):
+    context = {}
+    user_id = request.session.get("reset_user_id")
+
+    if not user_id:
+        return redirect("request_password_reset")
+
+    user = get_object_or_404(User, id=user_id)
+
+    if request.method == "POST":
+        code = request.POST.get("otp")
+
+        otp_obj = (
+            PasswordResetOTP.objects.filter(user=user, otp=code, is_used=False)
+            .order_by("-created_at")
+            .first()
+        )
+
+        if not otp_obj:
+            context["errmsg"] = "Invalid or expired OTP."
+        else:
+            otp_obj.is_used = True
+            otp_obj.save()
+            request.session["otp_verified"] = True
+            return redirect("reset_password")
+
+    context["wishlist_count"] = get_wishlist_count(request)
+    return render(request, "verify_reset_otp.html", context)
+
+
+def reset_password(request):
+    user_id = request.session.get("reset_user_id")
+    otp_ok = request.session.get("otp_verified")
+
+    if not (user_id and otp_ok):
+        return redirect("request_password_reset")
+
+    user = get_object_or_404(User, id=user_id)
+    context = {}
+
+    if request.method == "POST":
+        upass = request.POST.get("upass")
+        ucpass = request.POST.get("ucpass")
+
+        if not upass or not ucpass:
+            context["errmsg"] = "All fields are required."
+        elif upass != ucpass:
+            context["errmsg"] = "Passwords do not match."
+        else:
+            try:
+                validate_password(upass)
+                user.set_password(upass)
+                user.save()
+
+                request.session.pop("reset_user_id", None)
+                request.session.pop("otp_verified", None)
+                messages.success(request, "Password reset successful! Please login.")
+                return redirect("signin")
+            except ValidationError as e:
+                context["errmsg"] = str(e)
+
+    context["wishlist_count"] = get_wishlist_count(request)
+    return render(request, "reset_password.html", context)
+
+
+# -------------------------------------------------------------------
+#                         PROFILE
+# -------------------------------------------------------------------
+
+
+@login_required(login_url="/signin/")
+def profile(request):
+    return render(
+        request,
+        "profile.html",
+        {"user": request.user, "wishlist_count": get_wishlist_count(request)},
+    )
+
+
+# -------------------------------------------------------------------
+#                         WISHLIST
+# -------------------------------------------------------------------
+
+
+def wishlist_page(request):
+    if not request.user.is_authenticated:
+        return redirect("signin")
+
+    items = Wishlist.objects.filter(user=request.user)
+    return render(
+        request,
+        "wishlist.html",
+        {"items": items, "wishlist_count": get_wishlist_count(request)},
+    )
+
+
+def add_to_wishlist(request, resort_id):
+    if not request.user.is_authenticated:
+        messages.error(request, "Please login to continue.", extra_tags="wishlist")
+        return redirect("signin")
+
+    resort = Resort.objects.get(id=resort_id)
+    Wishlist.objects.get_or_create(user=request.user, resort=resort)
+
+    messages.success(request, "Added to wishlist!", extra_tags="wishlist")
+
+    return redirect(request.META.get("HTTP_REFERER", "index"))
+
+
+def remove_from_wishlist(request, resort_id):
+    if not request.user.is_authenticated:
+        return redirect("signin")
+
+    Wishlist.objects.filter(user=request.user, resort_id=resort_id).delete()
+    messages.success(request, "Removed from wishlist!")
+    return redirect(request.META.get("HTTP_REFERER", "wishlist"))
+
+
+def wishlist_toggle(request, resort_id):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "login_required"}, status=403)
+
+    resort = get_object_or_404(Resort, id=resort_id)
+    existing = Wishlist.objects.filter(user=request.user, resort=resort)
+
+    if existing.exists():
+        existing.delete()
+        in_wishlist = False
+        message = "Removed from wishlist"
+    else:
+        Wishlist.objects.create(user=request.user, resort=resort)
+        in_wishlist = True
+        message = "Added to wishlist!"
+
+    count = Wishlist.objects.filter(user=request.user).count()
+
+    return JsonResponse(
+        {
+            "in_wishlist": in_wishlist,
+            "message": message,
+            "count": count,
+        }
+    )
+
+
+@require_POST
+def ajax_add_wishlist(request, resort_id):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"status": "error", "message": "Please login first!"}
+        )
+
+    resort = get_object_or_404(Resort, id=resort_id)
+
+    wishlist, created = Wishlist.objects.get_or_create(
+        user=request.user, resort=resort
+    )
+
+    if created:
+        return JsonResponse({"status": "added", "message": "Added to wishlist!"})
+    else:
+        wishlist.delete()
+        return JsonResponse(
+            {"status": "removed", "message": "Removed from wishlist!"}
+        )
+
+
+# -------------------------------------------------------------------
+#                         ADMIN DASHBOARD
+# -------------------------------------------------------------------
+
+
+@login_required(login_url="/signin/")
+def admin_dashboard(request):
+    if not request.user.is_staff:
+        return redirect("index")
+
+    total_users = User.objects.count()
+    total_bookings = Booking.objects.count()
+    total_revenue = (
+        Booking.objects.filter(payment_status="Paid")
+        .aggregate(total=Sum("total_price"))["total"]
+        or 0
+    )
+    today_bookings = Booking.objects.filter(
+        created_at__date=date.today()
+    ).count()
+
+    monthly_data = (
+        Booking.objects.filter(payment_status="Paid")
+        .annotate(month=TruncMonth("created_at"))
+        .values("month")
+        .annotate(
+            revenue=Sum("total_price"),
+            bookings=Count("id"),
+        )
+        .order_by("month")
+    )
+
+    labels = [item["month"].strftime("%b %Y") for item in monthly_data]
+    revenue_data = [float(item["revenue"]) for item in monthly_data]
+    bookings_data = [item["bookings"] for item in monthly_data]
+
+    top_resorts_qs = (
+        Booking.objects.values("resort__name")
+        .annotate(count=Count("id"))
+        .order_by("-count")[:5]
+    )
+
+    top_resort_labels = [item["resort__name"] for item in top_resorts_qs]
+    top_resort_counts = [item["count"] for item in top_resorts_qs]
+
+    top_resorts = list(zip(top_resort_labels, top_resort_counts))
+
+    context = {
+        "total_users": total_users,
+        "total_bookings": total_bookings,
+        "total_revenue": total_revenue,
+        "today_bookings": today_bookings,
+        "labels": labels,
+        "revenue_data": revenue_data,
+        "bookings_data": bookings_data,
+        "top_resorts": top_resorts,
+        "top_resort_labels": top_resort_labels,
+        "top_resort_counts": top_resort_counts,
+        "wishlist_count": get_wishlist_count(request),
+    }
+
+    return render(request, "admin_dashboard.html", context)
+@login_required
+def booking_history(request):
+    bookings = Booking.objects.filter(user=request.user).order_by("-id")
+
+    filters = [
+        {"key": "all", "label": "All"},
+        {"key": "active", "label": "Active"},
+        {"key": "cancelled", "label": "Cancelled"},
+        {"key": "refunded", "label": "Refunded"},
+    ]
+
+    return render(request, "booking_history.html", {
+        "bookings": bookings,
+        "filters": filters,
+    })
+
+@login_required(login_url="/signin/")
+def resort_detail(request, resort_id):
+    resort = get_object_or_404(Resort, id=resort_id)
+
+    amenities = [
+        "Swimming Pool",
+        "Water Slides",
+        "Breakfast",
+        "Unlimited food (Veg/Non-Veg)",
+        "Evening tea",
+        "Parking",
+        "Pickup & Drop",
+        "Free Wi-Fi",
+    ]
+
+    return render(
+        request,
+        "resort_detail.html",
+        {
+            "resort": resort,
+            "amenities": amenities,
+            "wishlist_count": get_wishlist_count(request),
+        },
+    )

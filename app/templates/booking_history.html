@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}My Bookings – TripOn{% endblock %}
+{% block content %}
+
+<section class="max-w-5xl mx-auto px-4 py-6">
+
+  <!-- HEADER -->
+  <div class="mb-6">
+    <h1 class="text-2xl md:text-3xl font-extrabold">My Bookings</h1>
+    <p class="text-sm text-gray-500 mt-1">
+      Manage your bookings & payments
+    </p>
+  </div>
+
+  <!-- NOTICE -->
+  <div class="bg-yellow-50 border border-yellow-300 rounded-xl p-4 mb-6 text-sm">
+    <p>
+      ₹50 advance confirms your slot.  
+      Refunds are processed only for valid reasons.
+    </p>
+  </div>
+
+  {% if bookings %}
+  <div class="space-y-4">
+
+    {% for b in bookings %}
+    <div class="bg-white border rounded-2xl p-4 flex gap-4 items-start shadow-sm">
+
+      <!-- IMAGE -->
+      <div class="w-28 h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
+        {% if b.resort.image %}
+        <img src="{{ b.resort.image.url }}" class="w-full h-full object-cover">
+        {% endif %}
+      </div>
+
+      <!-- CONTENT -->
+      <div class="flex-1">
+
+        <h2 class="font-bold text-gray-900">
+          {{ b.resort.name }}
+        </h2>
+
+        <p class="text-sm text-gray-500">
+          📅 {{ b.visiting_date }} · 👥 {{ b.adults }} guests
+        </p>
+
+        <p class="text-lg font-extrabold text-teal-700 mt-1">
+          ₹{{ b.total_price }}
+        </p>
+
+        <!-- STATUS BADGES -->
+        <div class="flex gap-2 mt-2 flex-wrap">
+
+          {% if b.booking_status == "Cancelled" %}
+            <span class="px-3 py-1 text-xs rounded-full bg-red-100 text-red-700">
+              Cancelled
+            </span>
+
+          {% elif b.payment_status == "Refunded" %}
+            <span class="px-3 py-1 text-xs rounded-full bg-yellow-100 text-yellow-700">
+              Refunded
+            </span>
+
+          {% elif b.payment_status == "Failed" %}
+            <span class="px-3 py-1 text-xs rounded-full bg-red-100 text-red-700">
+              Payment Failed
+            </span>
+
+          {% elif b.payment_status == "Paid" %}
+            <span class="px-3 py-1 text-xs rounded-full bg-green-100 text-green-700">
+              Confirmed
+            </span>
+            <span class="px-3 py-1 text-xs rounded-full bg-teal-100 text-teal-700">
+              Advance Paid
+            </span>
+
+          {% else %}
+            <span class="px-3 py-1 text-xs rounded-full bg-yellow-100 text-yellow-700">
+              Payment Pending
+            </span>
+          {% endif %}
+
+        </div>
+
+        <!-- ACTION -->
+        <div class="mt-3">
+
+          <button
+            onclick="openBookingDetailsModal(this)"
+            data-resort="{{ b.resort.name }}"
+            data-location="{{ b.resort.location }}"
+            data-date="{{ b.visiting_date }}"
+            data-adults="{{ b.adults }}"
+            data-children="{{ b.children }}"
+            data-total="{{ b.total_price }}"
+            data-advance="{{ b.advance_paid }}"
+            data-pending="{{ b.pending_amount }}"
+            data-receipt-url="{% url 'download_receipt' b.id %}"
+            class="px-4 py-2 text-sm rounded-lg border bg-gray-50 hover:bg-gray-100">
+            View Details
+          </button>
+
+        </div>
+
+      </div>
+    </div>
+    {% endfor %}
+
+  </div>
+  {% else %}
+    <div class="bg-white border rounded-xl p-8 text-center text-gray-600">
+      No bookings found.
+    </div>
+  {% endif %}
+</section>
+
+<!-- MODAL -->
+<div id="bookingDetailsModal"
+     class="fixed inset-0 bg-black/50 hidden z-50 flex items-end sm:items-center justify-center">
+
+  <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6">
+
+    <h2 class="font-bold text-lg mb-2" id="mResort"></h2>
+    <p class="text-xs text-gray-500 mb-4" id="mLocation"></p>
+
+    <div class="text-sm space-y-1">
+      <p>📅 Date: <b id="mDate"></b></p>
+      <p>👥 Guests: <b id="mAdults"></b></p>
+      <p>💰 Total: ₹<b id="mTotal"></b></p>
+      <p class="text-teal-700">
+        Advance Paid: ₹<b id="mAdvance"></b>
+      </p>
+    </div>
+
+    <div class="mt-4 bg-blue-50 border border-blue-200 rounded-xl p-4">
+      <p class="font-semibold">Balance at Resort</p>
+      <p class="text-2xl font-extrabold">
+        ₹<span id="mPending"></span>
+      </p>
+    </div>
+
+    <div class="mt-6 flex flex-col gap-3">
+      <a id="mReceipt"
+         class="bg-teal-600 text-white py-3 rounded-xl text-center font-semibold">
+        Download Receipt
+      </a>
+      <button onclick="closeModal()" class="border py-3 rounded-xl">
+        Close
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function openBookingDetailsModal(btn){
+  const g = i => document.getElementById(i);
+
+  g("mResort").textContent = btn.dataset.resort;
+  g("mLocation").textContent = btn.dataset.location;
+  g("mDate").textContent = btn.dataset.date;
+  g("mAdults").textContent = btn.dataset.adults;
+  g("mTotal").textContent = btn.dataset.total;
+  g("mAdvance").textContent = btn.dataset.advance;
+  g("mPending").textContent = btn.dataset.pending;
+  g("mReceipt").href = btn.dataset.receiptUrl;
+
+  document.getElementById("bookingDetailsModal").classList.remove("hidden");
+}
+
+function closeModal(){
+  document.getElementById("bookingDetailsModal").classList.add("hidden");
+}
+</script>
+
+{% endblock %}
